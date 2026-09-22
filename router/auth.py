@@ -27,6 +27,10 @@ class CreateUserRequest(BaseModel):
     password: str
     role: str
 
+class Token(BaseModel):
+    access_token: str
+    token_type: str
+
 def get_db():
     db= SessionLocal()
     try:
@@ -35,6 +39,7 @@ def get_db():
         db.close()
 
 db_dependency = Annotated[Session,Depends(get_db)]
+
 @router.post("/", status_code=status.HTTP_201_CREATED)
 def create_user(db: db_dependency ,create_user_request: CreateUserRequest):
     create_user_model = User(
@@ -74,7 +79,7 @@ def get_current_user(token: Annotated[str, Depends(oauth2_bearer)]):
         return {"username": username, "id": user_id}
     except JWTError:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Unauthorized Access")
-@router.post("/token")
+@router.post("/token",response_model=Token)
 def login_for_access_token(form_data: Annotated[OAuth2PasswordRequestForm, Depends()],
                            db: db_dependency):
     user = verify_user(form_data.username, form_data.password,db)
@@ -82,4 +87,5 @@ def login_for_access_token(form_data: Annotated[OAuth2PasswordRequestForm, Depen
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Unauthorized Access")
     token = create_access_token(user.username, user.id, timedelta(minutes=20))
 
-    return token
+    return {"access_token": token,
+            "token_type": "bearer"}
